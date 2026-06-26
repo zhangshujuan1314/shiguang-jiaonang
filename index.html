@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="scroll-smooth">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拾光胶囊 - AI 记忆整理与时光封存</title>
+<meta name="description" content="把散落的照片、聊天、语音、笔记，整理成可以回看、分享和未来打开的记忆胶囊。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500&family=JetBrains+Mono&family=Ma+Shan+Zheng&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  colors: {
+    canvas:'#faf9f5','canvas-soft':'#f5f0e8','surface-card':'#efe9de','surface-cream-strong':'#e8e0d2',
+    'surface-dark':'#181715','surface-dark-elevated':'#252320','surface-dark-soft':'#1f1e1b',
+    ink:'#141413','body-strong':'#252523',body:'#3d3d3a',muted:'#6c6a64','muted-soft':'#8e8b82',
+    coral:'#cc785c','coral-active':'#a9583e','coral-disabled':'#e6dfd8',hairline:'#e6dfd8','hairline-soft':'#ebe6df',
+    'on-dark':'#faf9f5','on-dark-soft':'#a09d96',
+  },
+  fontFamily: {
+    display:['"Cormorant Garamond"','Garamond','"Times New Roman"', 'serif'],
+    body:['Inter','-apple-system','BlinkMacSystemFont','"Segoe UI"','Roboto','sans-serif'],
+    mono:['"JetBrains Mono"','ui-monospace','monospace'],
+  }
+}}}
+</script>
+<style>
+  .reveal { opacity:0; transform:translateY(24px); transition:opacity .8s cubic-bezier(.16,1,.3,1),transform .8s cubic-bezier(.16,1,.3,1); }
+  .reveal.visible { opacity:1; transform:translateY(0); }
+  #starfield { position:fixed; inset:0; z-index:0; pointer-events:none; }
+  .card-particle::before,.card-particle::after { content:'';position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit; }
+  .card-particle::before {
+    background:radial-gradient(1.5px 1.5px at 20% 30%,rgba(255,255,255,.9) 50%,transparent 50%),
+      radial-gradient(1px 1px at 60% 20%,rgba(255,255,255,.7) 50%,transparent 50%),
+      radial-gradient(1.5px 1.5px at 80% 50%,rgba(255,255,255,.8) 50%,transparent 50%),
+      radial-gradient(1px 1px at 35% 70%,rgba(255,255,255,.6) 50%,transparent 50%),
+      radial-gradient(1.5px 1.5px at 70% 75%,rgba(255,255,255,.75) 50%,transparent 50%),
+      radial-gradient(1px 1px at 15% 55%,rgba(255,255,255,.65) 50%,transparent 50%),
+      radial-gradient(1.5px 1.5px at 55% 40%,rgba(255,255,255,.85) 50%,transparent 50%),
+      radial-gradient(1px 1px at 90% 15%,rgba(255,255,255,.7) 50%,transparent 50%);
+    opacity:0; transition:opacity .6s;
+  }
+  .card-particle:hover::before { opacity:1; animation:particles-float 3s ease-in-out infinite; }
+  @keyframes particles-float { 0%,100%{transform:translateY(0);opacity:0}10%{opacity:1}50%{transform:translateY(-8px);opacity:.6}90%{opacity:0} }
+  .upload-zone { border:2px dashed #e6dfd8;border-radius:12px;transition:all .3s; }
+  .upload-zone.dragover { border-color:#cc785c;background:rgba(204,120,92,.05); }
+  .upload-thumb { width:80px;height:80px;object-fit:cover;border-radius:8px; }
+  .typing-dot { display:inline-block;width:6px;height:6px;border-radius:50%;background:#cc785c;animation:typing-bounce 1.4s ease-in-out infinite; }
+  .typing-dot:nth-child(2){animation-delay:.2s}.typing-dot:nth-child(3){animation-delay:.4s}
+  @keyframes typing-bounce { 0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-6px)} }
+  .wish-star { position:fixed;pointer-events:none;z-index:200;animation:wish-fly 2s ease-out forwards; }
+  @keyframes wish-fly { 0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(0)} }
+  .garden-orb { animation:orb-float 4s ease-in-out infinite; }
+  @keyframes orb-float { 0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)} }
+  .mood-tag { cursor:pointer;transition:all .2s; }
+  .mood-tag.active { ring:2px solid #cc785c; }
+  @media (prefers-reduced-motion:reduce) {
+    .reveal,.card-particle::before,.garden-orb,#starfield,#petal-canvas { animation:none!important;opacity:1!important;transform:none!important; }
+  }
+  /* Night mode */
+  body.night { background:#0d0d1a; }
+  body.night nav { background:rgba(13,13,26,.9)!important;border-color:rgba(255,255,255,.06)!important; }
+  body.night nav a,body.night nav span,body.night nav button { color:#e0dcd0!important; }
+  body.night section:not([style*="linear-gradient"]) { background:transparent!important; }
+  body.night [class*="bg-canvas"],body.night [class*="bg-surface-card"],body.night [class*="bg-white"] { background:rgba(20,18,40,.6)!important;backdrop-filter:blur(8px);border-color:rgba(255,255,255,.05)!important; }
+  body.night [class*="text-ink"] { color:#e8e4d8!important; }
+  body.night [class*="text-body"] { color:#b8b4a8!important; }
+  body.night [class*="text-muted"] { color:#8a8678!important; }
+  body.night [class*="text-muted-soft"] { color:#6a6658!important; }
+  body.night [class*="bg-coral"] { background:#cc785c!important; }
+  body.night [class*="text-coral"] { color:#e8957a!important; }
+  body.night [class*="border-hairline"] { border-color:rgba(255,255,255,.06)!important; }
+  body.night #starfield { opacity:1!important; }
+  body.night [style*="linear-gradient"] { opacity:.7; }
+  body.night [class*="surface-dark"] { background:rgba(8,8,18,.8)!important; }
+  /* Hourglass */
+  .hourglass { width:40px;height:60px;position:relative;margin:0 auto 20px; }
+  .hourglass::before,.hourglass::after { content:'';position:absolute;left:0;width:0;height:0; }
+  .hourglass::before { top:0;border-left:20px solid transparent;border-right:20px solid transparent;border-top:30px solid #cc785c;animation:hg-top 2s ease-in-out infinite; }
+  .hourglass::after { bottom:0;border-left:20px solid transparent;border-right:20px solid transparent;border-bottom:0px solid #cc785c;animation:hg-bottom 2s ease-in-out infinite; }
+  @keyframes hg-top { 0%,100%{border-top-color:#cc785c;opacity:1}50%{border-top-color:transparent;opacity:0} }
+  @keyframes hg-bottom { 0%,50%{border-bottom-width:0;opacity:0}60%{border-bottom-width:30px;opacity:1}100%{border-bottom-width:5px;opacity:1} }
+  .hg-sand { width:4px;height:4px;background:#cc785c;border-radius:50%;position:absolute;left:18px;top:30px;animation:hg-sand 2s ease-in-out infinite; }
+  @keyframes hg-sand { 0%,45%{opacity:0;transform:translateY(0)}50%,100%{opacity:1;transform:translateY(24px)} }
+  /* Petal canvas */
+  #petal-canvas { position:fixed;inset:0;z-index:0;pointer-events:none; }
+  /* Postmark stamp */
+  .postmark {
+    display:inline-block;padding:4px 14px;border:3px double #cc785c;border-radius:50%;
+    color:#cc785c;font-family:'Ma Shan Zheng',serif;font-size:16px;transform:rotate(-8deg);
+    background:rgba(204,120,92,.08);letter-spacing:2px;margin-top:8px;
+  }
+  /* Handwritten */
+  .handwrite { font-family:'Ma Shan Zheng',serif; }
+  .xiaowei { font-family:'ZCOOL XiaoWei',serif; }
+  /* Orbital rings */
+  .orbital-ring {
+    position:absolute;border-radius:50%;border:1px solid;pointer-events:none;z-index:0;
+  }
+  .orbital-ring.r1 {
+    width:600px;height:600px;border-color:rgba(204,120,92,.12);
+    animation:orbit-spin 40s linear infinite;
+  }
+  .orbital-ring.r2 {
+    width:800px;height:800px;border-color:rgba(204,120,92,.08);
+    animation:orbit-spin 55s linear infinite reverse;
+  }
+  .orbital-ring.r3 {
+    width:500px;height:500px;border-color:rgba(204,120,92,.15);
+    animation:orbit-spin 35s linear infinite;
+  }
+  .orbital-ring.r4 {
+    width:300px;height:300px;border-color:rgba(204,120,92,.2);
+    animation:orbit-spin 20s linear infinite reverse;
+  }
+  .orbital-ring.sm { width:140px;height:140px;border-color:rgba(204,120,92,.18);animation:orbit-spin 25s linear infinite; }
+  .orbital-ring.xs { width:80px;height:80px;border-color:rgba(204,120,92,.22);animation:orbit-spin 15s linear infinite reverse; }
+  @keyframes orbit-spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+  .ring-dot {
+    position:absolute;width:4px;height:4px;border-radius:50%;background:#cc785c;
+    animation:orbit-spin var(--period,30s) linear infinite;
+  }
+  /* Orbital garden */
+  .orbit-track {
+    position:relative;width:100%;max-width:560px;height:560px;margin:0 auto;
+  }
+  .orbit-track .ring-el {
+    position:absolute;top:50%;left:50%;border-radius:50%;border:1px solid rgba(204,120,92,.15);
+    transform:translate(-50%,-50%);pointer-events:none;
+  }
+  .orbit-planet {
+    position:absolute;animation:orbit-spin var(--period,30s) linear infinite;
+  }
+  .orbit-planet .planet-inner {
+    animation:orbit-spin var(--period,30s) linear infinite reverse;
+  }
+  /* Mobile ring fix */
+  @media (max-width:768px){
+    .orbital-ring.r1{width:350px;height:350px}.orbital-ring.r2{width:450px;height:450px}.orbital-ring.r3{width:300px;height:300px}
+    .orbit-track{height:380px}
+  }
+  /* Mobile darker overlay for readability */
+  @media (max-width:768px){ body.night [class*="bg-canvas"]{background:rgba(20,18,40,.85)!important;} }
+  @media (prefers-reduced-motion:reduce){.orbital-ring,.ring-dot,.orbit-planet{animation:none!important} }
+</style>
+</head>
+<body class="bg-canvas text-body font-body antialiased">
+
+<!-- Starfield -->
+<canvas id="starfield"></canvas>
+<!-- Petals -->
+<canvas id="petal-canvas"></canvas>
+
+<!-- Nav -->
+<nav class="fixed top-0 inset-x-0 z-50 bg-canvas/90 backdrop-blur-sm border-b border-hairline" style="height:64px">
+  <div class="max-w-[1200px] mx-auto h-full px-6 flex items-center justify-between">
+    <a href="#" class="flex items-center gap-2.5 text-ink no-underline">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="2.5" fill="#141413"/><path d="M12 2v6.5M12 15.5V22M2 12h6.5M15.5 12H22M5.64 5.64l4.6 4.6M13.76 13.76l4.6 4.6M5.64 18.36l4.6-4.6M13.76 10.24l4.6-4.6" stroke="#141413" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <span class="font-body text-[15px] font-medium tracking-tight">拾光胶囊</span>
+    </a>
+    <div class="hidden lg:flex items-center gap-8">
+      <a href="#templates" class="text-[14px] font-medium text-muted hover:text-ink transition-colors no-underline">记忆模板</a>
+      <a href="#how" class="text-[14px] font-medium text-muted hover:text-ink transition-colors no-underline">如何使用</a>
+      <a href="#values" class="text-[14px] font-medium text-muted hover:text-ink transition-colors no-underline">价值</a>
+    </div>
+    <button onclick="toggleNight()" id="night-toggle" class="flex items-center gap-1 h-8 px-3 rounded-full border border-hairline bg-transparent text-[13px] text-muted hover:text-ink cursor-pointer transition-colors font-body" title="切换星夜模式">🌙</button>
+    <a href="#" onclick="openApp();return false" class="inline-flex items-center h-10 px-5 rounded-lg bg-coral text-white text-[14px] font-medium no-underline hover:bg-coral-active transition-colors">开启时光胶囊</a>
+  </div>
+</nav>
+
+<!-- Hero -->
+<section class="relative z-[1] pt-24 pb-16 md:pt-[120px] md:pb-24 overflow-hidden" style="background:linear-gradient(180deg, #faf9f5 0%, #f5f0e8 100%)">
+  <!-- Orbital rings decoration -->
+  <div class="orbital-ring r1" style="top:50%;left:70%;transform:translate(-50%,-50%)"></div>
+  <div class="orbital-ring r2" style="top:45%;left:72%;transform:translate(-50%,-50%)"></div>
+  <div class="orbital-ring sm" style="top:60%;left:65%;transform:translate(-50%,-50%)"></div>
+  <div class="ring-dot" style="top:20%;left:calc(70% + 300px * cos(0deg));--period:30s"></div>
+  <div class="max-w-[1200px] mx-auto px-6 relative z-[2]">
+    <div class="max-w-3xl reveal">
+      <h1 class="font-display text-[42px] md:text-[64px] leading-[1.05] tracking-[-0.02em] text-ink font-normal mb-6">
+        把记录<br class="md:hidden">变成<span class="text-coral">记忆</span>
+      </h1>
+      <p class="text-[18px] leading-relaxed text-body max-w-[540px] mb-8">
+        每张照片都是一颗星，每段对话都是一阵风。拾光胶囊用 AI 把这些散落人间的光，酿成可以回看、分享、在未来某天重新打开的时间礼物。
+      </p>
+      <div class="flex items-center gap-4">
+        <a href="#" onclick="openApp();return false" class="inline-flex items-center h-10 px-5 rounded-lg bg-coral text-white text-[14px] font-medium no-underline hover:bg-coral-active transition-colors">免费开始</a>
+        <a href="#how" class="text-[14px] font-medium text-muted hover:text-ink transition-colors no-underline">了解更多</a>
+      </div>
+    </div>
+    <div class="mt-16 md:mt-20 grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 reveal card-particle-group">
+      <div onclick="openApp('family')" class="aspect-[4/5] rounded-xl p-4 flex flex-col justify-end overflow-hidden relative group cursor-pointer card-particle" style="background:url('https://picsum.photos/seed/family-warm/400/500') center/cover">
+        <div class="absolute inset-0 bg-gradient-to-t from-surface-dark/90 via-surface-dark/20 to-transparent"></div>
+        <div class="relative z-10"><div class="text-on-dark-soft text-[11px] font-medium uppercase tracking-[0.15em] mb-1">家庭</div><div class="text-on-dark text-[15px] font-medium">奶奶的口述史</div></div>
+      </div>
+      <div onclick="openApp('travel')" class="aspect-[4/5] rounded-xl p-4 flex flex-col justify-end overflow-hidden relative group cursor-pointer card-particle" style="background:url('https://picsum.photos/seed/travel-dali/400/500') center/cover">
+        <div class="absolute inset-0 bg-gradient-to-t from-surface-dark/90 via-surface-dark/30 to-transparent"></div>
+        <div class="relative z-10"><div class="text-on-dark-soft text-[11px] font-medium uppercase tracking-[0.15em] mb-1">旅行</div><div class="text-on-dark text-[15px] font-medium">大理七天记忆地图</div></div>
+      </div>
+      <div onclick="openApp('love')" class="aspect-[4/5] rounded-xl p-4 flex flex-col justify-end overflow-hidden relative group cursor-pointer card-particle" style="background:url('https://picsum.photos/seed/couple-love/400/500') center/cover">
+        <div class="absolute inset-0 bg-gradient-to-t from-surface-dark/90 via-surface-dark/30 to-transparent"></div>
+        <div class="relative z-10"><div class="text-on-dark-soft text-[11px] font-medium uppercase tracking-[0.15em] mb-1">恋爱</div><div class="text-on-dark text-[15px] font-medium">我们的纪念日</div></div>
+      </div>
+      <div onclick="openApp('study')" class="aspect-[4/5] rounded-xl p-4 flex flex-col justify-end overflow-hidden relative group cursor-pointer card-particle" style="background:url('https://picsum.photos/seed/study-books/400/500') center/cover">
+        <div class="absolute inset-0 bg-gradient-to-t from-surface-dark/90 via-surface-dark/30 to-transparent"></div>
+        <div class="relative z-10"><div class="text-on-dark-soft text-[11px] font-medium uppercase tracking-[0.15em] mb-1">学习</div><div class="text-on-dark text-[15px] font-medium">机器学习知识地图</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Problem -->
+<section class="relative z-[1] py-16 md:py-24">
+  <div class="max-w-[1200px] mx-auto px-6">
+    <div class="max-w-3xl reveal">
+      <p class="text-[12px] font-medium uppercase tracking-[0.15em] text-muted-soft mb-4">为什么需要拾光胶囊</p>
+      <h2 class="font-display text-[36px] md:text-[48px] leading-[1.1] tracking-[-0.02em] text-ink font-normal mb-6">我们不缺记录工具，<br>缺的是把记录变成记忆的能力</h2>
+      <p class="text-[16px] leading-relaxed text-body max-w-[600px]">每个人都在拍照、截图、聊天、记录。但真正被珍藏下来的少之又少。照片躺在相册，故事沉在聊天记录，长辈的声音消散在时间里。拾光胶囊想做的，是在遗忘之前，帮你把散落的光聚拢成星。</p>
+    </div>
+  </div>
+</section>
+
+<!-- Pain points -->
+<section class="relative z-[1] py-16 md:py-24 bg-surface-card">
+  <div class="max-w-[1200px] mx-auto px-6">
+    <div class="grid md:grid-cols-3 gap-6 reveal">
+      <div class="bg-canvas rounded-xl p-8 cursor-pointer hover:ring-2 hover:ring-coral transition-all" onclick="openApp('family')">
+        <div class="w-10 h-10 rounded-lg bg-surface-card flex items-center justify-center mb-5 text-ink">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        </div>
+        <h3 class="font-display text-[22px] leading-[1.3] text-ink font-normal mb-3">照片泛滥，回忆沉底</h3>
+        <p class="text-[15px] leading-relaxed text-body">旅行几百张、聚会几十张。真正被翻看的不到百分之一。AI 帮你从沙子里捞出珍珠。</p>
+      </div>
+      <div class="bg-canvas rounded-xl p-8 cursor-pointer hover:ring-2 hover:ring-coral transition-all" onclick="openApp('family')">
+        <div class="w-10 h-10 rounded-lg bg-surface-card flex items-center justify-center mb-5 text-ink">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+        </div>
+        <h3 class="font-display text-[22px] leading-[1.3] text-ink font-normal mb-3">说过的话，随风散了</h3>
+        <p class="text-[15px] leading-relaxed text-body">聊天里的告白、语音里的嘱咐、深夜的倾诉。AI 帮你把声音和文字留住，酿成可以回味的酒。</p>
+      </div>
+      <div class="bg-canvas rounded-xl p-8 cursor-pointer hover:ring-2 hover:ring-coral transition-all" onclick="openApp('family')">
+        <div class="w-10 h-10 rounded-lg bg-surface-card flex items-center justify-center mb-5 text-ink">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        </div>
+        <h3 class="font-display text-[22px] leading-[1.3] text-ink font-normal mb-3">时光不等人</h3>
+        <p class="text-[15px] leading-relaxed text-body">奶奶念叨的往事、爸爸年轻时的照片。有些故事不趁现在记录下来，就真的随风而逝了。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Templates -->
+<section id="templates" class="relative z-[1] py-16 md:py-24">
+  <div class="max-w-[1200px] mx-auto px-6">
+    <div class="max-w-3xl mb-16 reveal">
+      <p class="text-[12px] font-medium uppercase tracking-[0.15em] text-muted-soft mb-4">记忆模板</p>
+      <h2 class="font-display text-[36px] md:text-[48px] leading-[1.1] tracking-[-0.02em] text-ink font-normal mb-4">每一种记忆，都有自己的形状</h2>
+      <p class="text-[16px] leading-relaxed text-body">选择模板，上传素材，AI 自动生成结构化的记忆作品。</p>
+    </div>
+    <div class="grid md:grid-cols-2 gap-6">
+      <div onclick="openApp('family')" class="bg-surface-card rounded-xl p-8 md:p-10 reveal cursor-pointer hover:ring-2 hover:ring-coral transition-all">
+        <div class="flex items-start gap-5">
+          <div class="w-12 h-12 rounded-xl bg-coral flex items-center justify-center flex-shrink-0 text-white text-xl">🏠</div>
+          <div>
+            <h3 class="font-display text-[24px] leading-[1.2] text-ink font-normal mb-2">家庭记忆展厅</h3>
+            <p class="text-[15px] leading-relaxed text-body mb-4">上传家庭照片、老照片和语音，AI 识别成员关系、构建时间线。记下长辈的口述史，让血脉里的故事代代相传。</p>
+            <div class="flex flex-wrap gap-2">
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-canvas text-[13px] text-muted">家庭年鉴</span>
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-canvas text-[13px] text-muted">长辈口述史</span>
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-canvas text-[13px] text-muted">老照片修复</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div onclick="openApp('travel')" class="bg-surface-card rounded-xl p-8 md:p-10 reveal cursor-pointer hover:ring-2 hover:ring-coral transition-all">
+        <div class="flex items-start gap-5">
+          <div class="w-12 h-12 rounded-xl bg-coral flex items-center justify-center flex-shrink-0 text-white text-xl">✈️</div>
+          <div>
+            <h3 class="font-display text-[24px] leading-[1.2] text-ink font-normal mb-2">旅行记忆地图</h3>
+            <p class="text-[15px] leading-relaxed text-body mb-4">上传旅行照片和行程，AI 提取地点与时间，生成交互式记忆地图。把路上的风景变成可以随时重返的坐标。</p>
+            <div class="flex flex-wrap gap-2">
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-canvas text-[13px] text-muted">旅行地图</span>
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-canvas text-[13px] text-muted">游记生成</span>
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-canvas text-[13px] text-muted">地点标注</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div onclick="openApp('love')" class="bg-surface-card rounded-xl p-8 md:p-10 reveal cursor-pointer hover:ring-2 hover:ring-coral transition-all">
+        <div class="flex items-start gap-5">
+          <div class="w-12 h-12 rounded-xl bg-coral flex items-center justify-center flex-shrink-0 text-white text-xl">💕</div>
+          <div>
+            <h3 class="font-display text-[24px] leading-[1.2] text-ink font-normal mb-2">恋爱时光轴</h3>
+            <p class="text-[15px] leading-relaxed text-body mb-4">两个人的重要瞬间：合照、聊天截图、语音留言。AI 生成属于你们的时光轴，每个纪念日都是一颗会发光的星。</p>
+            <div class="flex flex-wrap gap-2">
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-canvas text-[13px] text-muted">纪念日胶囊</span>
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-canvas text-[13px] text-muted">回忆卡片</span>
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-canvas text-[13px] text-muted">时间线</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div onclick="openApp('study')" class="bg-surface-card rounded-xl p-8 md:p-10 reveal cursor-pointer hover:ring-2 hover:ring-coral transition-all">
+        <div class="flex items-start gap-5">
+          <div class="w-12 h-12 rounded-xl bg-coral flex items-center justify-center flex-shrink-0 text-white text-xl">📚</div>
+          <div>
+            <h3 class="font-display text-[24px] leading-[1.2] text-ink font-normal mb-2">学习知识地图</h3>
+            <p class="text-[15px] leading-relaxed text-body mb-4">课堂笔记、截图、录音，AI 提取知识点生成思维导图和复习卡片。学完一门课，留下一张随时重返的知识星图。</p>
+            <div class="flex flex-wrap gap-2">
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-canvas text-[13px] text-muted">知识图谱</span>
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-canvas text-[13px] text-muted">复习卡片</span>
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-canvas text-[13px] text-muted">作品集</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How it works -->
+<section id="how" class="relative z-[1] py-16 md:py-24 bg-surface-dark text-on-dark">
+  <div class="max-w-[1200px] mx-auto px-6">
+    <div class="max-w-3xl mb-16 reveal">
+      <p class="text-[12px] font-medium uppercase tracking-[0.15em] text-on-dark-soft mb-4">只需三步</p>
+      <h2 class="font-display text-[36px] md:text-[48px] leading-[1.1] tracking-[-0.02em] text-on-dark font-normal mb-4">从散落的碎片到发光的星图</h2>
+    </div>
+    <div class="grid md:grid-cols-3 gap-8">
+      <div class="reveal cursor-pointer hover:bg-surface-dark-elevated rounded-xl p-6 -m-6 transition-colors" onclick="openApp()"><div class="w-12 h-12 rounded-xl bg-surface-dark-elevated flex items-center justify-center mb-5 text-on-dark font-body text-[20px] font-medium">1</div><h3 class="font-display text-[24px] leading-[1.2] text-on-dark font-normal mb-3">投下你的光</h3><p class="text-[15px] leading-relaxed text-on-dark-soft">选一个模板，把照片、语音、文字投进来。像往夜空里撒星星。</p></div>
+      <div class="reveal cursor-pointer hover:bg-surface-dark-elevated rounded-xl p-6 -m-6 transition-colors" onclick="openApp()"><div class="w-12 h-12 rounded-xl bg-surface-dark-elevated flex items-center justify-center mb-5 text-on-dark font-body text-[20px] font-medium">2</div><h3 class="font-display text-[24px] leading-[1.2] text-on-dark font-normal mb-3">AI 为你连成星座</h3><p class="text-[15px] leading-relaxed text-on-dark-soft">AI 识别面孔、地点、时间，提取话语里的温度。把碎片连成故事，让记忆有了形状。</p></div>
+      <div class="reveal cursor-pointer hover:bg-surface-dark-elevated rounded-xl p-6 -m-6 transition-colors" onclick="openApp()"><div class="w-12 h-12 rounded-xl bg-surface-dark-elevated flex items-center justify-center mb-5 text-on-dark font-body text-[20px] font-medium">3</div><h3 class="font-display text-[24px] leading-[1.2] text-on-dark font-normal mb-3">封存，等待重逢</h3><p class="text-[15px] leading-relaxed text-on-dark-soft">设一个未来的日子。三年后、五年后。届时你会收到提醒，与此刻的自己重逢。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Time Capsule Feature -->
+<section class="relative z-[1] py-16 md:py-24">
+  <div class="max-w-[1200px] mx-auto px-6">
+    <div class="grid md:grid-cols-2 gap-8 items-center reveal">
+      <div>
+        <h2 class="font-display text-[36px] md:text-[42px] leading-[1.1] tracking-[-0.02em] text-ink font-normal mb-5">给未来写一封信</h2>
+        <p class="text-[16px] leading-relaxed text-body mb-4">一年后、五年后、或是某个特殊的日子。把此刻的心事封存，让它在时间里发酵。到时候打开，你会发现：原来那一天，自己是这样活的，这样爱的。</p>
+        <div class="flex flex-wrap gap-3 mb-5">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-card text-[13px] text-body-strong">✨ 定时开启</span>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-card text-[13px] text-body-strong">🔔 开启提醒</span>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-card text-[13px] text-body-strong">🌌 变化对比</span>
+        </div>
+        <a href="#" onclick="openApp();return false" class="inline-flex items-center h-10 px-5 rounded-lg bg-coral text-white text-[14px] font-medium no-underline hover:bg-coral-active transition-colors">✍️ 现在写一封信</a>
+      </div>
+      <div class="bg-surface-dark rounded-xl p-8 font-mono text-[13px] leading-relaxed text-on-dark-soft reveal">
+        <div class="text-on-dark-soft mb-3">2026 年 6 月 26 日封存</div>
+        <div class="text-coral mb-4">开启时间：2031 年 6 月 26 日</div>
+        <div class="space-y-2">
+          <div class="text-on-dark">亲爱的五年后的自己：</div>
+          <div>今天你刚刚完成了拾光胶囊的第一个版本。窗外下着小雨，</div>
+          <div>猫睡在键盘旁边。你为这个产品熬了很多夜，但每次想到</div>
+          <div>它能帮人留住珍贵的东西，就觉得一切都值得。</div>
+          <div class="text-on-dark mt-3">希望五年后的你，依然相信这些小事的意义。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Values -->
+<section id="values" class="relative z-[1] py-16 md:py-24 bg-surface-card">
+  <div class="max-w-[1200px] mx-auto px-6">
+    <div class="max-w-3xl mb-16 reveal">
+      <p class="text-[12px] font-medium uppercase tracking-[0.15em] text-muted-soft mb-4">价值与意义</p>
+      <h2 class="font-display text-[36px] md:text-[48px] leading-[1.1] tracking-[-0.02em] text-ink font-normal mb-4">不止是一个工具，<br>是一种让时间变慢的方式</h2>
+    </div>
+    <div class="grid md:grid-cols-3 gap-6">
+      <div class="bg-canvas rounded-xl p-8 reveal"><h3 class="font-display text-[22px] leading-[1.3] text-ink font-normal mb-3">个人价值</h3><p class="text-[15px] leading-relaxed text-body">不用手动翻照片、剪视频、写游记。AI 帮你把值得留下的瞬间酿成作品。你的故事值得被自己看见。</p></div>
+      <div class="bg-canvas rounded-xl p-8 reveal"><h3 class="font-display text-[22px] leading-[1.3] text-ink font-normal mb-3">家庭价值</h3><p class="text-[15px] leading-relaxed text-body">帮助家庭保存长辈的口述历史、老照片和家族记忆。让奶奶的故事不被遗忘，让孩子知道自己的来处。</p></div>
+      <div class="bg-canvas rounded-xl p-8 reveal"><h3 class="font-display text-[22px] leading-[1.3] text-ink font-normal mb-3">社会价值</h3><p class="text-[15px] leading-relaxed text-body">服务智慧助老、家庭教育、文化传承。延展家庭年鉴、旅行纪念册、成长册等场景。让记忆成为可以传递的光。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="relative z-[1] py-16 md:py-[80px] overflow-hidden">
+  <div class="max-w-[1200px] mx-auto px-6 relative z-[2]">
+    <div class="bg-coral rounded-2xl p-10 md:p-16 text-center reveal relative overflow-hidden">
+      <div class="orbital-ring r3" style="top:30%;left:50%;transform:translate(-50%,-50%)"></div>
+      <div class="orbital-ring sm" style="top:70%;left:80%;transform:translate(-50%,-50%)"></div>
+      <div class="absolute w-2 h-2 rounded-full bg-white/30" style="top:calc(50% - 250px);left:50%;animation:orbit-spin 35s linear infinite"></div>
+      <h2 class="font-display text-[32px] md:text-[42px] leading-[1.1] tracking-[-0.02em] text-white font-normal mb-4">现在，投下你的第一颗星</h2>
+      <p class="text-[17px] leading-relaxed text-white/85 max-w-[480px] mx-auto mb-8">那些值得被记住的瞬间，不该沉在相册底部。免费开始，没有门槛。</p>
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+        <a href="#" onclick="openApp();return false" class="inline-flex items-center h-12 px-8 rounded-lg bg-white text-coral text-[15px] font-medium no-underline hover:bg-canvas transition-colors">免费开始使用</a>
+        <a href="#" onclick="openApp();return false" class="text-[14px] font-medium text-white/80 hover:text-white transition-colors no-underline">了解更多功能</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Daily Quote -->
+<section class="relative z-[1] py-16 md:py-20 bg-surface-card text-center">
+  <div class="max-w-[600px] mx-auto px-6">
+    <p class="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-soft mb-6">每日诗笺</p>
+    <p class="font-display text-[26px] md:text-[32px] leading-[1.4] tracking-[-0.01em] text-ink font-normal italic mb-3" id="daily-quote">"我们记不住日子，只记得瞬间。"</p>
+    <p class="text-[13px] text-muted-soft handwrite text-[18px]" id="daily-author">- Cesare Pavese</p>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="relative z-[1] bg-surface-dark py-16 md:py-20">
+  <div class="max-w-[1200px] mx-auto px-6">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-10 mb-16">
+      <div class="col-span-2 md:col-span-1">
+        <div class="flex items-center gap-2.5 mb-4">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="2.5" fill="#faf9f5"/><path d="M12 2v6.5M12 15.5V22M2 12h6.5M15.5 12H22M5.64 5.64l4.6 4.6M13.76 13.76l4.6 4.6M5.64 18.36l4.6-4.6M13.76 10.24l4.6-4.6" stroke="#faf9f5" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span class="text-on-dark text-[15px] font-medium">拾光胶囊</span>
+        </div>
+        <p class="text-[13px] leading-relaxed text-on-dark-soft">把记录变成记忆<br>投下光，连成星座，等待重逢</p>
+      </div>
+      <div><h4 class="text-on-dark text-[14px] font-medium mb-4">产品</h4><div class="space-y-2.5"><a href="#" onclick="openApp();return false" class="block text-[13px] text-on-dark-soft hover:text-on-dark transition-colors no-underline">创建胶囊</a><a href="#" onclick="openApp();return false" class="block text-[13px] text-on-dark-soft hover:text-on-dark transition-colors no-underline">记忆模板</a><a href="#" onclick="openApp();return false" class="block text-[13px] text-on-dark-soft hover:text-on-dark transition-colors no-underline">我的胶囊</a></div></div>
+      <div><h4 class="text-on-dark text-[14px] font-medium mb-4">场景</h4><div class="space-y-2.5"><a href="#" onclick="openApp('family');return false" class="block text-[13px] text-on-dark-soft hover:text-on-dark transition-colors no-underline">家庭记忆</a><a href="#" onclick="openApp('travel');return false" class="block text-[13px] text-on-dark-soft hover:text-on-dark transition-colors no-underline">旅行记录</a><a href="#" onclick="openApp('love');return false" class="block text-[13px] text-on-dark-soft hover:text-on-dark transition-colors no-underline">恋爱时光</a></div></div>
+      <div><h4 class="text-on-dark text-[14px] font-medium mb-4">关于</h4><div class="space-y-2.5"><a href="#" class="block text-[13px] text-on-dark-soft hover:text-on-dark transition-colors no-underline">关于我们</a><a href="#" class="block text-[13px] text-on-dark-soft hover:text-on-dark transition-colors no-underline">隐私政策</a><a href="#" class="block text-[13px] text-on-dark-soft hover:text-on-dark transition-colors no-underline">联系我们</a></div></div>
+    </div>
+    <div class="border-t border-surface-dark-elevated pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
+      <p class="text-[12px] text-on-dark-soft">2026 拾光胶囊 - 用心保存每一段记忆</p>
+      <p class="text-[12px] text-on-dark-soft">星光不负赶路人，岁月不欺有心人</p>
+    </div>
+  </div>
+</footer>
+
+<!-- ==================== APP OVERLAY ==================== -->
+<div id="app-overlay" style="display:none;position:fixed;inset:0;z-index:100;background:#faf9f5;overflow-y:auto">
+  <div style="position:sticky;top:0;z-index:10;background:#faf9f5;border-bottom:1px solid #e6dfd8">
+    <div class="max-w-[720px] mx-auto px-6 h-16 flex items-center justify-between">
+      <button onclick="closeApp()" class="flex items-center gap-1.5 text-muted hover:text-ink transition-colors bg-transparent border-0 cursor-pointer font-body text-[14px]">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg> 返回
+      </button>
+      <span class="font-body text-[14px] font-medium text-ink" id="app-title">创建时光胶囊</span>
+      <div class="w-16"></div>
+    </div>
+    <div class="max-w-[720px] mx-auto px-6 pb-3 flex items-center gap-2" id="step-dots"></div>
+  </div>
+  <div class="max-w-[720px] mx-auto px-6 py-10" id="app-content"></div>
+</div>
+
+<script>
+// ===== STARS =====
+(function(){
+  var c=document.getElementById('starfield'),ctx=c.getContext('2d'),stars=[],W,H;
+  function resize(){ W=c.width=window.innerWidth; H=c.height=window.innerHeight; }
+  resize(); window.addEventListener('resize',resize);
+  for (var i=0;i<80;i++) stars.push({x:Math.random()*2000,y:Math.random()*2000,r:Math.random()*1.5+.3,a:Math.random(),s:Math.random()*.005+.002});
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    for (var i=0;i<stars.length;i++){
+      var s=stars[i],cy=s.y%H;
+      if (cy<0||cy>H+10) continue;
+      ctx.beginPath(); ctx.arc(s.x%W,cy,s.r,0,Math.PI*2);
+      ctx.fillStyle='rgba(20,20,19,'+(.15+.25*Math.sin(Date.now()*s.s+s.a*10))+')'; ctx.fill();
+      s.y-=0.15+Math.random()*.1; if (s.y< -10) s.y=H+10;
+    }
+    requestAnimationFrame(draw);
+  }
+  if (!window.matchMedia('(prefers-reduced-motion:reduce)').matches) draw();
+})();
+
+// ===== STATE =====
+var state = { step:0, template:'', photos:[], voiceBlob:null, voiceURL:null, note:'', mood:'', weather:'', capsuleName:'', openDate:'' };
+var TEMPLATES = [
+  { id:'family', icon:'🏠', name:'家庭记忆展厅', desc:'AI 识别家庭成员，构建关系图谱，生成家庭时间线' },
+  { id:'travel', icon:'✈️', name:'旅行记忆地图', desc:'提取地点时间事件，生成交互式旅行游记' },
+  { id:'love', icon:'💕', name:'恋爱时光轴', desc:'记录重要时刻，生成恋爱时间线和记忆卡片' },
+  { id:'study', icon:'📚', name:'学习知识地图', desc:'提取知识点，生成思维导图和复习卡片' }
+];
+var MOODS = [
+  { id:'happy', icon:'😊', label:'开心' },{ id:'warm', icon:'🥰', label:'温暖' },{ id:'calm', icon:'😌', label:'平静' },
+  { id:'moved', icon:'🥹', label:'感动' },{ id:'excited', icon:'🤩', label:'兴奋' },{ id:'nostalgic', icon:'🌅', label:'怀念' },
+  { id:'grateful', icon:'🙏', label:'感恩' },{ id:'bittersweet', icon:'🍂', label:'惆怅' }
+];
+var WEATHERS = [
+  { id:'sunny', icon:'☀️', label:'晴天' },{ id:'cloudy', icon:'☁️', label:'多云' },{ id:'rainy', icon:'🌧️', label:'雨天' },
+  { id:'snowy', icon:'❄️', label:'雪天' },{ id:'windy', icon:'🍃', label:'有风' },{ id:'night', icon:'🌙', label:'夜晚' }
+];
+
+// ===== APP OPEN/CLOSE =====
+function openApp(templateId){
+  state = { step:0, template:templateId||'', photos:[], voiceBlob:null, voiceURL:null, note:'', mood:'', weather:'', capsuleName:'', openDate:'' };
+  document.getElementById('app-overlay').style.display='block'; document.body.style.overflow='hidden';
+  if (templateId){ state.step=1; } render();
+}
+function closeApp(){
+  if (state.voiceURL) URL.revokeObjectURL(state.voiceURL);
+  document.getElementById('app-overlay').style.display='none'; document.body.style.overflow='';
+}
+window.openApp=openApp;
+
+// ===== RENDER =====
+function render(){ renderDots(); var fns=[renderPickTemplate,renderUpload,renderProcessing,renderResult,renderSchedule,renderDone]; fns[state.step](); document.getElementById('app-overlay').scrollTop=0; }
+
+function renderDots(){
+  var steps=['选择模板','上传素材','AI 整理','预览','封存','完成'],h='';
+  for (var i=0;i<steps.length;i++){
+    var active=i<=state.step?'bg-coral text-white':'bg-surface-card text-muted-soft';
+    h+='<div class="flex items-center gap-1.5"><div class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold '+active+'">'+(i+1)+'</div><span class="text-[11px] '+(i<=state.step?'text-ink':'text-muted-soft')+' hidden sm:inline">'+steps[i]+'</span></div>';
+    if (i<5) h+='<div class="flex-1 h-px '+(i<state.step?'bg-coral':'bg-hairline')+'"></div>';
+  } document.getElementById('step-dots').innerHTML=h;
+}
+
+function renderPickTemplate(){
+  document.getElementById('app-title').textContent='选择记忆模板';
+  var h='<h2 class="font-display text-[28px] md:text-[36px] leading-[1.15] text-ink font-normal mb-2">你想整理哪段记忆？</h2>';
+  h+='<p class="text-[15px] text-muted mb-8">每一种记忆都有自己的形状。选一个开始。</p><div class="grid sm:grid-cols-2 gap-4">';
+  for (var i=0;i<TEMPLATES.length;i++){var t=TEMPLATES[i];
+    h+='<div onclick="pickTemplate(\''+t.id+'\')" class="bg-surface-card rounded-xl p-6 cursor-pointer hover:ring-2 hover:ring-coral transition-all">';
+    h+='<div class="w-10 h-10 rounded-lg bg-coral flex items-center justify-center text-white text-lg mb-3">'+t.icon+'</div>';
+    h+='<h3 class="font-display text-[20px] text-ink font-normal mb-1">'+t.name+'</h3><p class="text-[14px] text-muted">'+t.desc+'</p></div>';
+  } h+='</div>'; document.getElementById('app-content').innerHTML=h;
+}
+function pickTemplate(id){ state.template=id;state.step=1;render(); }
+
+// ===== UPLOAD =====
+function renderUpload(){
+  var t=TEMPLATES.find(function(x){return x.id===state.template})||TEMPLATES[0];
+  document.getElementById('app-title').textContent=t.name;
+  var h='<h2 class="font-display text-[28px] md:text-[36px] leading-[1.15] text-ink font-normal mb-2">投下你的光</h2>';
+  h+='<p class="text-[15px] text-muted mb-8">拖拽照片、录制语音、写下心事。把散落的碎片放进这里。</p>';
+
+  // Photos
+  h+='<div id="drop-zone" class="upload-zone p-10 text-center mb-3">';
+  h+='<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#cc785c" stroke-width="1.5" class="mx-auto mb-3"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+  h+='<p class="text-[15px] text-ink font-medium mb-1">拖拽照片到此处</p>';
+  h+='<p class="text-[13px] text-muted-soft">或 <label class="text-coral cursor-pointer hover:underline">点击选择<input type="file" accept="image/*" multiple onchange="handleFiles(this.files)" hidden></label></p>';
+  h+='</div><div class="flex flex-wrap gap-2 mb-6" id="photo-previews"></div>';
+
+  // Voice
+  h+='<div class="mb-6 p-4 rounded-xl bg-surface-card"><p class="text-[14px] font-medium text-ink mb-2">🎙️ 录制一段语音</p>';
+  if (state.voiceBlob){
+    h+='<div class="flex items-center gap-3"><audio controls src="'+state.voiceURL+'" class="h-8 flex-1"></audio>';
+    h+='<button onclick="removeVoice()" class="text-[13px] text-muted hover:text-error transition-colors bg-transparent border-0 cursor-pointer">删除</button></div>';
+  } else {
+    h+='<div class="flex items-center gap-3"><button id="record-btn" onclick="toggleRecord()" class="h-9 px-4 rounded-lg bg-coral text-white text-[13px] font-medium cursor-pointer hover:bg-coral-active transition-colors border-0 flex items-center gap-1.5"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="6"/></svg> 开始录音</button>';
+    h+='<span class="text-[12px] text-muted-soft" id="record-hint">最长 60 秒</span></div>';
+  } h+='</div>';
+
+  // Note
+  h+='<label class="block text-[14px] font-medium text-ink mb-2">写一段话</label>';
+  h+='<textarea id="note-input" rows="4" class="w-full rounded-lg border border-hairline bg-white p-3 text-[15px] text-ink placeholder:text-muted-soft focus:outline-none focus:ring-2 focus:ring-coral/30 resize-none font-body" placeholder="此刻的心情、故事背景、想对未来说的话...">'+escHtml(state.note)+'</textarea>';
+
+  // Mood
+  h+='<div class="mt-5"><p class="text-[14px] font-medium text-ink mb-2">此刻心情</p><div class="flex flex-wrap gap-2">';
+  for (var i=0;i<MOODS.length;i++){var m=MOODS[i];
+    h+='<span onclick="setMood(\''+m.id+'\')" class="mood-tag inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[13px] border '+(state.mood===m.id?'border-coral bg-coral/10 text-coral':'border-hairline bg-white text-muted')+'">'+m.icon+' '+m.label+'</span>';
+  } h+='</div></div>';
+
+  // Weather
+  h+='<div class="mt-3"><p class="text-[14px] font-medium text-ink mb-2">那天的天气</p><div class="flex flex-wrap gap-2">';
+  for (var i=0;i<WEATHERS.length;i++){var w=WEATHERS[i];
+    h+='<span onclick="setWeather(\''+w.id+'\')" class="mood-tag inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[13px] border '+(state.weather===w.id?'border-coral bg-coral/10 text-coral':'border-hairline bg-white text-muted')+'">'+w.icon+' '+w.label+'</span>';
+  } h+='</div></div>';
+
+  // Buttons
+  h+='<div class="flex items-center gap-3 mt-8"><button onclick="state.step=0;render()" class="h-10 px-5 rounded-lg border border-hairline bg-canvas text-muted text-[14px] font-medium cursor-pointer hover:bg-surface-card transition-colors">上一步</button>';
+  h+='<button onclick="goProcess()" class="h-10 px-5 rounded-lg bg-coral text-white text-[14px] font-medium cursor-pointer hover:bg-coral-active transition-colors">✨ 开始 AI 整理</button></div>';
+  document.getElementById('app-content').innerHTML=h;
+  setupDropZone(); renderPhotoPreviews();
+  document.getElementById('note-input').addEventListener('input',function(){state.note=this.value;});
+}
+
+function setMood(id){ state.mood=state.mood===id?'':id;renderUpload(); }
+function setWeather(id){ state.weather=state.weather===id?'':id;renderUpload(); }
+
+function setupDropZone(){
+  var zone=document.getElementById('drop-zone'); if(!zone)return;
+  zone.addEventListener('dragover',function(e){e.preventDefault();zone.classList.add('dragover');});
+  zone.addEventListener('dragleave',function(){zone.classList.remove('dragover');});
+  zone.addEventListener('drop',function(e){e.preventDefault();zone.classList.remove('dragover');handleFiles(e.dataTransfer.files);});
+}
+function handleFiles(files){
+  for (var i=0;i<files.length;i++){var f=files[i];if(!f.type.startsWith('image/'))continue;
+    var reader=new FileReader();reader.onload=(function(file){return function(e){state.photos.push({name:file.name,data:e.target.result});renderPhotoPreviews();};})(f);reader.readAsDataURL(f);
+  }
+}
+function renderPhotoPreviews(){
+  var el=document.getElementById('photo-previews');if(!el)return;var h='';
+  for (var i=0;i<state.photos.length;i++) h+='<div class="relative"><img src="'+state.photos[i].data+'" class="upload-thumb"><button onclick="removePhoto('+i+')" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-ink text-white text-[10px] border-0 cursor-pointer flex items-center justify-center leading-none">&times;</button></div>';
+  el.innerHTML=h;
+}
+function removePhoto(i){ state.photos.splice(i,1);renderPhotoPreviews(); }
+
+// ===== VOICE =====
+var mediaRecorder,audioChunks=[];
+function toggleRecord(){
+  if (mediaRecorder&&mediaRecorder.state==='recording'){ mediaRecorder.stop();return; }
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    mediaRecorder=new MediaRecorder(stream); audioChunks=[];
+    mediaRecorder.ondataavailable=function(e){audioChunks.push(e.data);};
+    mediaRecorder.onstop=function(){
+      state.voiceBlob=new Blob(audioChunks,{type:'audio/webm'});
+      if (state.voiceURL) URL.revokeObjectURL(state.voiceURL);
+      state.voiceURL=URL.createObjectURL(state.voiceBlob);
+      renderUpload(); stream.getTracks().forEach(function(t){t.stop();});
+    };
+    mediaRecorder.start();
+    document.getElementById('record-btn').innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="#cc785c"><rect x="6" y="6" width="12" height="12" rx="2"/></svg> 停止录音';
+    document.getElementById('record-btn').style.background='#fff';document.getElementById('record-btn').style.color='#cc785c';document.getElementById('record-btn').style.border='1px solid #cc785c';
+    document.getElementById('record-hint').textContent='录音中...';
+    setTimeout(function(){ if(mediaRecorder&&mediaRecorder.state==='recording') mediaRecorder.stop(); },60000);
+  }).catch(function(){ alert('无法访问麦克风，请检查浏览器权限。'); });
+}
+function removeVoice(){ state.voiceBlob=null;if(state.voiceURL)URL.revokeObjectURL(state.voiceURL);state.voiceURL=null;renderUpload(); }
+
+// ===== PROCESSING =====
+function goProcess(){ state.step=2;render();
+  var steps=['正在识别照片中的人物和场景...','正在提取时间和地点信息...','正在聆听语音里的温度...','正在连接这些散落的光点...','正在为你生成专属的记忆卡片...'];
+  var el=document.getElementById('ai-status'),i=0;
+  function next(){ if(i>=steps.length){ state.step=3;render();return; } el.textContent=steps[i];i++;setTimeout(next,900+Math.random()*500); }
+  setTimeout(next,300);
+}
+function renderProcessing(){
+  document.getElementById('app-title').textContent='AI 整理中';
+  var h='<div class="text-center py-16">';
+  h+='<div class="hourglass"><div class="hg-sand"></div></div>';
+  h+='<p class="text-[16px] text-body mb-2" id="ai-status">正在分析素材...</p>';
+  h+='<p class="text-[13px] text-muted-soft">时光沙漏正在翻转，星光即将汇聚</p></div>';
+  document.getElementById('app-content').innerHTML=h;
+}
+
+// ===== RESULT =====
+function renderResult(){
+  document.getElementById('app-title').textContent='记忆卡片预览';
+  var t=TEMPLATES.find(function(x){return x.id===state.template})||TEMPLATES[0],now=new Date();
+  var moodLabel=MOODS.find(function(x){return x.id===state.mood}),weatherLabel=WEATHERS.find(function(x){return x.id===state.weather});
+  var h='<h2 class="font-display text-[28px] md:text-[36px] leading-[1.15] text-ink font-normal mb-2">你的光，连成了星座</h2>';
+  h+='<p class="text-[15px] text-muted mb-8">AI 已自动生成记忆卡片。看看这是不是你心中的模样。</p>';
+  h+='<div class="bg-canvas rounded-xl border border-hairline overflow-hidden mb-8">';
+  if (state.photos.length>0){
+    h+='<div class="flex overflow-x-auto gap-1 p-3 bg-surface-dark">';
+    for (var i=0;i<Math.min(state.photos.length,6);i++) h+='<img src="'+state.photos[i].data+'" class="h-40 rounded-md flex-shrink-0" style="max-width:180px;object-fit:cover">';
+    h+='</div>';
+  }
+  h+='<div class="p-6">';
+  h+='<div class="flex items-center gap-2 mb-1"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-coral text-white text-[11px] font-medium uppercase tracking-[0.1em]">'+t.name+'</span><span class="text-[12px] text-muted-soft">'+fmtDate(now)+'</span></div>';
+  h+='<h3 class="font-display text-[22px] text-ink font-normal mb-3">'+(state.capsuleName||'未命名记忆')+'</h3>';
+  h+='<p class="text-[15px] leading-relaxed text-body mb-4">'+(state.note||'一段值得珍藏的时光。')+'</p>';
+  h+='<div class="flex flex-wrap gap-2 mb-3 text-[13px] text-muted">';
+  if (state.photos.length) h+='<span>📷 '+state.photos.length+' 张照片</span>';
+  if (state.voiceBlob) h+='<span>🎙️ 有语音记录</span>';
+  if (moodLabel) h+='<span>'+moodLabel.icon+' '+moodLabel.label+'</span>';
+  if (weatherLabel) h+='<span>'+weatherLabel.icon+' '+weatherLabel.label+'</span>';
+  h+='<span>✨ AI 整理</span></div>';
+  h+='</div></div>';
+  h+='<label class="block text-[14px] font-medium text-ink mb-2">给这段记忆起个名字</label>';
+  h+='<input id="capsule-name-input" class="w-full rounded-lg border border-hairline bg-white p-3 text-[15px] text-ink placeholder:text-muted-soft focus:outline-none focus:ring-2 focus:ring-coral/30 font-body mb-6" value="'+escHtml(state.capsuleName)+'" placeholder="奶奶的口述史 / 大理的七个日落 / 我们的纪念日...">';
+  h+='<div class="flex items-center gap-3"><button onclick="state.step=1;render()" class="h-10 px-5 rounded-lg border border-hairline bg-canvas text-muted text-[14px] font-medium cursor-pointer hover:bg-surface-card transition-colors">返回编辑</button>';
+  h+='<button onclick="goSchedule()" class="h-10 px-5 rounded-lg bg-coral text-white text-[14px] font-medium cursor-pointer hover:bg-coral-active transition-colors">下一步：封存胶囊</button></div>';
+  document.getElementById('app-content').innerHTML=h;
+  document.getElementById('capsule-name-input').addEventListener('input',function(){state.capsuleName=this.value;});
+}
+
+// ===== SCHEDULE + WISH =====
+function goSchedule(){ state.step=4;render(); }
+function renderSchedule(){
+  document.getElementById('app-title').textContent='许愿与封存';
+  var h='<h2 class="font-display text-[28px] md:text-[36px] leading-[1.15] text-ink font-normal mb-2">什么时候打开这颗星？</h2>';
+  h+='<p class="text-[15px] text-muted mb-8">选一个未来的时间。对此刻的星光许个愿，然后封存。</p>';
+  h+='<div class="flex flex-wrap gap-3 mb-8">';
+  [{l:'3 个月后',m:3},{l:'6 个月后',m:6},{l:'1 年后',m:12},{l:'3 年后',m:36},{l:'5 年后',m:60},{l:'10 年后',m:120}].forEach(function(p){
+    h+='<button onclick="setOpenDate('+p.m+')" class="px-4 py-2 rounded-full border border-hairline text-[14px] text-muted hover:border-coral hover:text-coral cursor-pointer transition-colors bg-transparent font-body">'+p.l+'</button>';
+  }); h+='</div>';
+  h+='<label class="block text-[14px] font-medium text-ink mb-2">或选择具体日期</label>';
+  var minDate=new Date();minDate.setDate(minDate.getDate()+1);
+  h+='<input type="date" id="open-date-input" class="w-full rounded-lg border border-hairline bg-white p-3 text-[15px] text-ink focus:outline-none focus:ring-2 focus:ring-coral/30 font-body mb-8" min="'+minDate.toISOString().split('T')[0]+'" value="'+state.openDate+'">';
+  if (state.openDate){
+    h+='<div class="bg-surface-dark rounded-xl p-6 mb-8 text-on-dark-soft font-mono text-[13px]"><div class="text-on-dark-soft mb-1">封存时间：'+fmtDate(new Date())+'</div><div class="text-coral mb-3">开启时间：'+state.openDate+'</div><div class="text-on-dark">这颗星光将在 '+daysUntil(state.openDate)+' 天后重新亮起。</div><div class="mt-2">届时你会收到提醒，与此刻的自己重逢。</div></div>';
+  }
+  h+='<div class="flex items-center gap-3"><button onclick="state.step=3;render()" class="h-10 px-5 rounded-lg border border-hairline bg-canvas text-muted text-[14px] font-medium cursor-pointer hover:bg-surface-card transition-colors">上一步</button>';
+  h+='<button onclick="sealCapsule()" class="h-10 px-5 rounded-lg bg-coral text-white text-[14px] font-medium cursor-pointer hover:bg-coral-active transition-colors" id="seal-btn"'+(state.openDate?'':' disabled style="opacity:0.5;cursor:not-allowed"')+'>✨ 许愿并封存</button></div>';
+  document.getElementById('app-content').innerHTML=h;
+  document.getElementById('open-date-input').addEventListener('change',function(){state.openDate=this.value;renderSchedule();});
+}
+function setOpenDate(months){ var d=new Date();d.setMonth(d.getMonth()+months);state.openDate=d.toISOString().split('T')[0];renderSchedule(); }
+function daysUntil(dateStr){ return Math.ceil((new Date(dateStr)-new Date())/86400000); }
+
+// ===== WISH ANIMATION =====
+function spawnWishes(){
+  for (var i=0;i<30;i++){
+    var star=document.createElement('div'); star.className='wish-star';
+    star.style.left=(Math.random()*80+10)+'%';star.style.top=(Math.random()*60+20)+'%';
+    star.style.setProperty('--dx',(Math.random()*300-150)+'px');star.style.setProperty('--dy',(Math.random()*-400-100)+'px');
+    star.innerHTML='<svg width="'+(Math.random()*8+6)+'" height="'+(Math.random()*8+6)+'" viewBox="0 0 24 24" fill="#cc785c"><path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z"/></svg>';
+    document.body.appendChild(star);
+    setTimeout(function(){ if(star.parentNode)star.parentNode.removeChild(star); },2200);
+  }
+}
+
+function sealCapsule(){
+  if (!state.openDate) return;
+  spawnWishes();
+  var capsule={
+    id:Date.now(),template:state.template,name:state.capsuleName||'未命名记忆',note:state.note,
+    photos:state.photos.map(function(p){return p.data;}),
+    voiceBlob:state.voiceBlob?true:false,voiceURL:state.voiceURL||null,
+    mood:state.mood,weather:state.weather,
+    openDate:state.openDate,createdAt:new Date().toISOString()
+  };
+  // For voice, store as base64 if small enough
+  if (state.voiceBlob&&state.voiceBlob.size<2*1024*1024){
+    var reader=new FileReader();reader.onload=function(e){capsule.voiceData=e.target.result;saveCapsule(capsule);};reader.readAsDataURL(state.voiceBlob);
+  } else { saveCapsule(capsule); }
+}
+function saveCapsule(capsule){
+  var capsules=JSON.parse(localStorage.getItem('capsules')||'[]');capsules.unshift(capsule);localStorage.setItem('capsules',JSON.stringify(capsules));
+  state.step=5;render();
+}
+
+// ===== DONE =====
+function renderDone(){
+  document.getElementById('app-title').textContent='封存完成';
+  var h='<div class="text-center py-8">';
+  h+='<div class="w-16 h-16 rounded-full bg-coral flex items-center justify-center mx-auto mb-5 text-white garden-orb" style="animation-delay:0s"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z"/></svg></div>';
+  h+='<h2 class="font-display text-[28px] text-ink font-normal mb-2">星光已封存</h2>';
+  h+='<p class="text-[15px] text-muted mb-2">将在 <span class="text-coral font-medium">'+state.openDate+'</span> 重新亮起</p>';
+  h+='<p class="text-[14px] text-muted-soft mb-4">还有 <strong class="text-ink">'+daysUntil(state.openDate)+'</strong> 天，耐心等待重逢</p>';
+  h+='<div class="postmark">'+'拾光邮局'+'</div>';
+  h+='<p class="text-[11px] text-muted-soft mt-3 handwrite text-[16px]">此枚邮戳，见证了此时此刻的星光</p>';
+  h+='<div class="flex items-center justify-center gap-3 flex-wrap">';
+  h+='<button onclick="closeApp()" class="h-10 px-6 rounded-lg bg-coral text-white text-[14px] font-medium cursor-pointer hover:bg-coral-active transition-colors border-0">回到首页</button>';
+  h+='<button onclick="state={step:0,template:\'\',photos:[],voiceBlob:null,voiceURL:null,note:\'\',mood:\'\',weather:\'\',capsuleName:\'\',openDate:\'\'};render()" class="h-10 px-6 rounded-lg border border-hairline bg-canvas text-muted text-[14px] font-medium cursor-pointer hover:bg-surface-card transition-colors">再创建一颗</button>';
+  h+='</div></div>';
+
+  // Capsule garden
+  var capsules=JSON.parse(localStorage.getItem('capsules')||'[]');
+  if (capsules.length>0){
+    h+='<div class="mt-12 pt-10 border-t border-hairline">';
+    h+='<div class="flex items-center justify-between mb-6"><h3 class="font-display text-[22px] text-ink font-normal flex items-center gap-2">🌌 你的星环花园（'+capsules.length+' 颗星）</h3>';
+    h+='<div class="flex gap-2"><button onclick="exportCapsules()" title="导出备份" class="h-8 px-3 rounded-lg border border-hairline bg-canvas text-[12px] text-muted hover:text-ink cursor-pointer transition-colors font-body">导出</button><label title="导入备份" class="h-8 px-3 rounded-lg border border-hairline bg-canvas text-[12px] text-muted hover:text-ink cursor-pointer transition-colors font-body flex items-center">导入<input type="file" accept=".json" onchange="importCapsules(this)" hidden></label></div></div>';
+    // Orbital ring system
+    h+='<div class="relative overflow-hidden rounded-2xl bg-surface-dark mb-6" style="min-height:320px">';
+    h+='<div class="absolute inset-0 flex items-center justify-center" style="pointer-events:none">';
+    h+='<div class="rounded-full border border-coral/15" style="width:340px;height:340px;animation:orbit-spin 50s linear infinite"></div>';
+    h+='<div class="rounded-full border border-coral/10 absolute" style="width:260px;height:260px;animation:orbit-spin 40s linear infinite reverse"></div>';
+    h+='<div class="rounded-full border border-coral/12 absolute" style="width:180px;height:180px;animation:orbit-spin 30s linear infinite"></div>';
+    h+='<div class="absolute w-2 h-2 rounded-full bg-coral" style="top:calc(50% - 170px);left:50%;animation:orbit-spin 50s linear infinite"></div>';
+    h+='<div class="absolute w-1.5 h-1.5 rounded-full bg-coral/60" style="top:50%;left:calc(50% + 130px);animation:orbit-spin 40s linear infinite reverse"></div>';
+    h+='<div class="absolute w-2 h-2 rounded-full bg-coral/80" style="top:calc(50% + 90px);left:50%;animation:orbit-spin 30s linear infinite"></div>';
+    h+='</div>';
+    h+='<div class="relative z-10 p-8 flex flex-col items-center justify-center text-center" style="min-height:320px">';
+    h+='<div class="w-12 h-12 rounded-full bg-coral/20 flex items-center justify-center mb-3"><svg width="22" height="22" viewBox="0 0 24 24" fill="#cc785c"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" fill="none" stroke="#cc785c" stroke-width="0.5" stroke-dasharray="3 4"/><circle cx="12" cy="12" r="11" fill="none" stroke="#cc785c" stroke-width="0.3" stroke-dasharray="2 6"/></svg></div>';
+    h+='<p class="text-on-dark text-[15px] font-medium mb-1">'+capsules.length+' 颗星光正在轨道上运行</p>';
+    h+='<p class="text-on-dark-soft text-[12px]">最近的将在 '+Math.min.apply(null,capsules.filter(function(c){return new Date(c.openDate)>new Date()}).map(function(c){return daysUntil(c.openDate)}))+' 天后抵达</p>';
+    h+='</div></div>';
+    // Capsule cards
+    h+='<div class="grid sm:grid-cols-2 gap-4">';
+    for (var i=0;i<capsules.length;i++){
+      var c=capsules[i],tpl=TEMPLATES.find(function(x){return x.id===c.template})||TEMPLATES[0];
+      var isOpen=new Date(c.openDate)<=new Date(),daysLeft=daysUntil(c.openDate);
+      var moodLabel=MOODS.find(function(x){return x.id===c.mood}),weatherLabel=WEATHERS.find(function(x){return x.id===c.weather});
+      h+='<div class="bg-surface-card rounded-xl p-4 flex items-center gap-4 garden-orb relative overflow-hidden '+(isOpen?'opacity-50':'')+'" style="animation-delay:'+(i*0.3)+'s">';
+      // Subtle ring frame
+      if (!isOpen) h+='<div class="absolute inset-1 rounded-[10px] border border-coral/10" style="animation:orbit-spin 20s linear infinite;pointer-events:none"></div>';
+      if (c.photos&&c.photos.length>0) h+='<img src="'+c.photos[0]+'" class="w-14 h-14 rounded-full object-cover flex-shrink-0 relative z-[1] ring-2 ring-coral/20">';
+      else h+='<div class="w-14 h-14 rounded-full bg-canvas flex items-center justify-center text-lg flex-shrink-0 relative z-[1] ring-2 ring-coral/20">'+tpl.icon+'</div>';
+      h+='<div class="flex-1 min-w-0 relative z-[1]"><div class="text-[14px] font-medium text-ink truncate">'+escHtml(c.name)+'</div><div class="text-[12px] text-muted-soft">'+tpl.name+(isOpen?' <span class="text-coral">已开启</span>':'')+'</div>';
+      if (moodLabel)h+='<div class="text-[11px] text-muted-soft mt-0.5">'+moodLabel.icon+' '+moodLabel.label+(weatherLabel?' '+weatherLabel.icon:'')+'</div>';
+      h+='</div><div class="text-right flex-shrink-0 relative z-[1]"><div class="text-[12px] '+(isOpen?'text-muted-soft':'text-coral')+'">'+(isOpen?'已开启':daysLeft+' 天后')+'</div><div class="text-[11px] text-muted-soft">'+c.openDate+'</div></div>';
+      h+='<button onclick="deleteCapsule('+c.id+')" class="text-muted-soft hover:text-red-500 transition-colors bg-transparent border-0 cursor-pointer text-[18px] leading-none flex-shrink-0 relative z-[1]">&times;</button>';
+      h+='</div>';
+    } h+='</div></div>';
+  }
+  document.getElementById('app-content').innerHTML=h;
+}
+
+function deleteCapsule(id){
+  var capsules=JSON.parse(localStorage.getItem('capsules')||'[]');capsules=capsules.filter(function(c){return c.id!==id;});localStorage.setItem('capsules',JSON.stringify(capsules));
+  renderDone();
+}
+function exportCapsules(){
+  var capsules=JSON.parse(localStorage.getItem('capsules')||'[]');
+  if (!capsules.length){alert('没有可导出的胶囊');return;}
+  var blob=new Blob([JSON.stringify(capsules,null,2)],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='时光胶囊_backup_'+new Date().toISOString().split('T')[0]+'.json';a.click();
+}
+function importCapsules(input){
+  var file=input.files[0];if(!file)return;
+  var reader=new FileReader();reader.onload=function(e){
+    try{
+      var imported=JSON.parse(e.target.result);
+      if (!Array.isArray(imported)) throw new Error('格式错误');
+      var existing=JSON.parse(localStorage.getItem('capsules')||'[]'),ids=new Set(existing.map(function(c){return c.id;}));
+      var added=0;
+      imported.forEach(function(c){if(!ids.has(c.id)){existing.unshift(c);ids.add(c.id);added++;}});
+      localStorage.setItem('capsules',JSON.stringify(existing));renderDone();
+      alert('成功导入 '+added+' 颗新胶囊（跳过 '+(imported.length-added)+' 个重复）');
+    }catch(err){alert('文件格式不正确，请使用之前导出的 .json 文件');}
+  };reader.readAsText(file);input.value='';
+}
+
+// ===== HELPERS =====
+function escHtml(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmtDate(d){return d.getFullYear()+' 年 '+(d.getMonth()+1)+' 月 '+d.getDate()+' 日';}
+
+// ===== NIGHT MODE =====
+(function(){
+  if (localStorage.getItem('night')==='1') document.body.classList.add('night');
+  window.toggleNight=function(){
+    var on=document.body.classList.toggle('night');
+    document.getElementById('night-toggle').textContent=on?'☀️':'🌙';
+    localStorage.setItem('night',on?'1':'0');
+  };
+  document.getElementById('night-toggle').textContent=document.body.classList.contains('night')?'☀️':'🌙';
+})();
+
+// ===== PETALS =====
+(function(){
+  if (window.matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  var c=document.getElementById('petal-canvas'),ctx=c.getContext('2d'),petals=[];
+  function resize(){c.width=window.innerWidth;c.height=window.innerHeight;}resize();window.addEventListener('resize',resize);
+  var colors=['rgba(204,120,92,.4)','rgba(232,165,90,.35)','rgba(245,200,180,.3)','rgba(255,220,200,.25)'];
+  for (var i=0;i<25;i++) petals.push({x:Math.random()*2000,y:Math.random()*2000,s:Math.random()*6+3,r:Math.random()*360,sp:Math.random()*.5+.2,dr:Math.random()*2-1,rot:Math.random()*360,c:colors[Math.floor(Math.random()*colors.length)]});
+  function drawPetals(){
+    ctx.clearRect(0,0,c.width,c.height);
+    for (var i=0;i<petals.length;i++){
+      var p=petals[i],py=p.y%c.height;if(py< -20||py>c.height+20) continue;
+      ctx.save();ctx.translate(p.x%c.width,py);ctx.rotate(p.rot*Math.PI/180);
+      ctx.fillStyle=p.c;ctx.beginPath();ctx.ellipse(0,0,p.s,p.s*.5,0,0,Math.PI*2);ctx.fill();ctx.restore();
+      p.y+=p.sp;p.rot+=p.dr;if(p.y>c.height+20){p.y=-20;p.x=Math.random()*2000;}
+    }requestAnimationFrame(drawPetals);
+  }drawPetals();
+})();
+
+// ===== DAILY QUOTES =====
+(function(){
+  var quotes=[
+    {q:'"我们记不住日子，只记得瞬间。"',a:'Cesare Pavese'},
+    {q:'"时间不是一条河流，而是一颗颗珍珠。"',a:'未知'},
+    {q:'"记忆是唯一我们真正拥有的东西。"',a:'Gabriel Garcia Marquez'},
+    {q:'"最好的时光，是那些你以为永远不会结束的日子。"',a:'未知'},
+    {q:'"世间所有的相遇，都是久别重逢。"',a:'王家卫'},
+    {q:'"你负责闪耀星辉，我负责珍藏晨光。"',a:'拾光胶囊'},
+    {q:'"每一个不曾记录的日子，都是对生命的辜负。"',a:'拾光胶囊'},
+    {q:'"照片会泛黄，但光不会。"',a:'拾光胶囊'},
+    {q:'"时光是把散落的星，记忆是把它们串成星座的线。"',a:'拾光胶囊'},
+    {q:'"有些话不说，就忘了。有些人不等，就走了。"',a:'拾光胶囊'},
+    {q:'"昨天的风，今天还在吹。只要你记得。"',a:'拾光胶囊'},
+    {q:'"与其说我们在记录时间，不如说时间在通过我们记录自己。"',a:'拾光胶囊'},
+  ];
+  var q=quotes[Math.floor(Math.random()*quotes.length)];
+  document.getElementById('daily-quote').textContent=q.q;
+  document.getElementById('daily-author').textContent='- '+q.a;
+})();
+
+// ===== REVEAL =====
+(function(){
+  if (window.matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  var ob=new IntersectionObserver(function(entries){entries.forEach(function(e){if(e.isIntersecting){e.target.classList.add('visible');ob.unobserve(e.target);}});},{threshold:.1});
+  document.querySelectorAll('.reveal').forEach(function(el){ob.observe(el);});
+})();
+</script>
+</body>
+</html>
